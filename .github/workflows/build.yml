@@ -19,9 +19,17 @@ jobs:
         run: gradle build
       - name: Build mod
         run: gradle :mod-reference:build
+      - name: Package preview
+        run: |
+          mkdir -p release/build/libs
+          cp build/libs/flix-client-launcher-3.1.0.jar release/build/libs/
+          cp mod-reference/build/libs/mod-reference-0.1.0-dev.jar release/build/libs/flixclient-0.1.0-dev.jar
+          cp README.md run-launcher.bat run-launcher.sh release/
+          cp -R stats-server release/
+          (cd release && zip -qr ../flix-client-3.1.0-preview.zip .)
       - uses: actions/upload-artifact@v4
         with:
-          name: flix-client-files
+          name: flix-client-3.1.0-preview
           path: |
-            build/libs/*.jar
-            mod-reference/build/libs/*.jar
+            flix-client-3.1.0-preview.zip
+            release/build/libs/*.jar

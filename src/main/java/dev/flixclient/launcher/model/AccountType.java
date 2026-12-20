@@ -1,8 +1,8 @@
 package dev.flixclient.launcher.model;
 
 public enum AccountType {
-    MICROSOFT("Microsoft"),
-    OFFLINE("Offline mode");
+    MICROSOFT("Premium (Microsoft)"),
+    OFFLINE("Local (offline)");
 
     private final String label;
     AccountType(String label) { this.label = label; }

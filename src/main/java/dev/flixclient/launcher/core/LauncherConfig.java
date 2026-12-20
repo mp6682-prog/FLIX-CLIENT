@@ -23,6 +23,8 @@ public final class LauncherConfig {
     private boolean autoInstallFpsPack = true;
     private boolean enableRightShiftMenu = true;
     private boolean enableOverheadLogo = true;
+    private boolean telemetryEnabled;
+    private String telemetryEndpoint = "";
     private String storeUrl = "https://flixclient.dev/store";
 
     public static LauncherConfig load() {
@@ -42,6 +44,8 @@ public final class LauncherConfig {
             cfg.autoInstallFpsPack = Boolean.parseBoolean(p.getProperty("autoInstallFpsPack", "true"));
             cfg.enableRightShiftMenu = Boolean.parseBoolean(p.getProperty("enableRightShiftMenu", "true"));
             cfg.enableOverheadLogo = Boolean.parseBoolean(p.getProperty("enableOverheadLogo", "true"));
+            cfg.telemetryEnabled = Boolean.parseBoolean(p.getProperty("telemetryEnabled", "false"));
+            cfg.telemetryEndpoint = p.getProperty("telemetryEndpoint", "");
             cfg.storeUrl = p.getProperty("storeUrl", cfg.storeUrl);
         } catch (Exception ignored) {}
         return cfg;
@@ -62,6 +66,8 @@ public final class LauncherConfig {
             p.setProperty("autoInstallFpsPack", String.valueOf(autoInstallFpsPack));
             p.setProperty("enableRightShiftMenu", String.valueOf(enableRightShiftMenu));
             p.setProperty("enableOverheadLogo", String.valueOf(enableOverheadLogo));
+            p.setProperty("telemetryEnabled", String.valueOf(telemetryEnabled));
+            p.setProperty("telemetryEndpoint", telemetryEndpoint);
             p.setProperty("storeUrl", storeUrl);
             try (var out = Files.newOutputStream(CONFIG_FILE)) {
                 p.store(out, "Flix Client Launcher Configuration");
@@ -118,6 +124,12 @@ public final class LauncherConfig {
     public void setEnableRightShiftMenu(boolean enableRightShiftMenu) { this.enableRightShiftMenu = enableRightShiftMenu; }
     public boolean isEnableOverheadLogo() { return enableOverheadLogo; }
     public void setEnableOverheadLogo(boolean enableOverheadLogo) { this.enableOverheadLogo = enableOverheadLogo; }
+    public boolean isTelemetryEnabled() { return telemetryEnabled; }
+    public void setTelemetryEnabled(boolean enabled) { this.telemetryEnabled = enabled; }
+    public String getTelemetryEndpoint() { return telemetryEndpoint; }
+    public void setTelemetryEndpoint(String endpoint) {
+        this.telemetryEndpoint = endpoint == null ? "" : endpoint.trim();
+    }
     public String getStoreUrl() { return storeUrl; }
     public void setStoreUrl(String storeUrl) { this.storeUrl = storeUrl; }
 }

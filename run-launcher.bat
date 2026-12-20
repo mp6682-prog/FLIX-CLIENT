@@ -6,4 +6,4 @@ where java >nul 2>nul || (
   pause
   exit /b 1
 )
-java -jar build\libs\flix-client-launcher-3.0.0.jar
+java -jar build\libs\flix-client-launcher-3.1.0.jar

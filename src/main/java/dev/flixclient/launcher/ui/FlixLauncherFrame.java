@@ -23,8 +23,11 @@ import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.plaf.basic.BasicButtonUI;
+import javax.imageio.ImageIO;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -38,19 +41,19 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Feather Client-style Launcher UI for Flix Client:
- * - Left slim navigation sidebar (Home, Mods, Cosmetics, Servers, Settings, Console)
- * - Hero Play banner with purple gradient accent
- * - Integrated Mods folder manager (add/remove/toggle JARs)
- * - Cosmetics & Store quick-preview cards
+ * Flix's original dark launcher UI with a compact navigation rail,
+ * gradient play card, and integrated mod management.
  */
 public final class FlixLauncherFrame extends JFrame {
+    private static final String UI_FONT = "Segoe UI";
     private static final Color BG_APP = new Color(11, 12, 18);
     private static final Color BG_SIDEBAR = new Color(16, 17, 26);
     private static final Color BG_CARD = new Color(22, 24, 36);
@@ -115,12 +118,12 @@ public final class FlixLauncherFrame extends JFrame {
         side.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, BORDER));
 
         JLabel logo = new JLabel("FLIX CLIENT");
-        logo.setFont(new Font("SansSerif", Font.BOLD, 20));
+        logo.setFont(new Font(UI_FONT, Font.BOLD, 20));
         logo.setForeground(ACCENT_LIGHT);
         logo.setBorder(BorderFactory.createEmptyBorder(22, 20, 4, 20));
 
-        JLabel tag = new JLabel("FEATHER-STYLE EDITION");
-        tag.setFont(new Font("SansSerif", Font.BOLD, 9));
+        JLabel tag = new JLabel("FABRIC CLIENT PREVIEW");
+        tag.setFont(new Font(UI_FONT, Font.BOLD, 9));
         tag.setForeground(TEXT_MUTED);
         tag.setBorder(BorderFactory.createEmptyBorder(0, 20, 18, 20));
 
@@ -151,13 +154,17 @@ public final class FlixLauncherFrame extends JFrame {
         JButton btn = new JButton(label);
         btn.setHorizontalAlignment(JButton.LEFT);
         btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        btn.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btn.setFont(new Font(UI_FONT, Font.BOLD, 13));
         btn.setFocusPainted(false);
         btn.setBorder(BorderFactory.createEmptyBorder(0, 22, 0, 12));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         if (selected) {
             btn.setBackground(new Color(42, 34, 72));
             btn.setForeground(Color.WHITE);
+            btn.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 3, 0, 0, ACCENT_LIGHT),
+                    BorderFactory.createEmptyBorder(0, 19, 0, 12)
+            ));
             activeNavBtn = btn;
         } else {
             btn.setBackground(BG_SIDEBAR);
@@ -167,11 +174,27 @@ public final class FlixLauncherFrame extends JFrame {
             if (activeNavBtn != null) {
                 activeNavBtn.setBackground(BG_SIDEBAR);
                 activeNavBtn.setForeground(TEXT_MUTED);
+                activeNavBtn.setBorder(BorderFactory.createEmptyBorder(0, 22, 0, 12));
             }
             btn.setBackground(new Color(42, 34, 72));
             btn.setForeground(Color.WHITE);
+            btn.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 3, 0, 0, ACCENT_LIGHT),
+                    BorderFactory.createEmptyBorder(0, 19, 0, 12)
+            ));
             activeNavBtn = btn;
             cardLayout.show(contentCards, pageKey);
+        });
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                if (btn != activeNavBtn) btn.setBackground(new Color(28, 30, 45));
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (btn != activeNavBtn) btn.setBackground(BG_SIDEBAR);
+            }
         });
         return btn;
     }
@@ -181,18 +204,33 @@ public final class FlixLauncherFrame extends JFrame {
         top.setBackground(BG_APP);
         top.setBorder(BorderFactory.createEmptyBorder(14, 22, 10, 22));
 
-        JLabel status = new JLabel("Profile: " + config.getUsername() + "  •  " + config.getAccountType().label());
-        status.setForeground(TEXT_MUTED);
-        status.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        JPanel profile = new JPanel(new FlowLayout(FlowLayout.LEFT, 9, 0));
+        profile.setOpaque(false);
+        JLabel statusDot = new JLabel("●");
+        statusDot.setForeground(ACCENT_LIGHT);
+        statusDot.setFont(new Font(UI_FONT, Font.BOLD, 10));
+        JLabel status = new JLabel(config.getUsername() + "  ·  " + config.getAccountType().label());
+        status.setForeground(TEXT_MAIN);
+        status.setFont(new Font(UI_FONT, Font.BOLD, 12));
+        JLabel preview = new JLabel("PREVIEW");
+        preview.setForeground(ACCENT_LIGHT);
+        preview.setFont(new Font(UI_FONT, Font.BOLD, 9));
+        preview.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(83, 65, 130), 1, true),
+                BorderFactory.createEmptyBorder(3, 7, 3, 7)
+        ));
+        profile.add(statusDot);
+        profile.add(status);
+        profile.add(preview);
 
         JPanel badge = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         badge.setOpaque(false);
         JLabel verBadge = new JLabel("MC " + config.getGameVersion() + "  |  " + (config.getRamMb() / 1024) + " GB RAM");
         verBadge.setForeground(ACCENT_LIGHT);
-        verBadge.setFont(new Font("SansSerif", Font.BOLD, 12));
+        verBadge.setFont(new Font(UI_FONT, Font.BOLD, 12));
         badge.add(verBadge);
 
-        top.add(status, BorderLayout.WEST);
+        top.add(profile, BorderLayout.WEST);
         top.add(badge, BorderLayout.EAST);
         return top;
     }
@@ -202,7 +240,7 @@ public final class FlixLauncherFrame extends JFrame {
         page.setBackground(BG_APP);
         page.setBorder(BorderFactory.createEmptyBorder(8, 22, 22, 22));
 
-        // Hero Banner (Feather-style launch card)
+        // Branded launch card.
         JPanel hero = new JPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -221,12 +259,12 @@ public final class FlixLauncherFrame extends JFrame {
         heroText.setOpaque(false);
         heroText.setLayout(new BoxLayout(heroText, BoxLayout.Y_AXIS));
 
-        JLabel hTitle = new JLabel("READY TO PLAY");
-        hTitle.setFont(new Font("SansSerif", Font.BOLD, 34));
+        JLabel hTitle = new JLabel("YOUR GAME, YOUR WAY");
+        hTitle.setFont(new Font(UI_FONT, Font.BOLD, 34));
         hTitle.setForeground(Color.WHITE);
 
         JLabel hSub = new JLabel("Sodium performance • Live FPS HUD • Press F8 to toggle the HUD");
-        hSub.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        hSub.setFont(new Font(UI_FONT, Font.PLAIN, 14));
         hSub.setForeground(new Color(225, 220, 250));
 
         heroText.add(hTitle);
@@ -238,7 +276,7 @@ public final class FlixLauncherFrame extends JFrame {
         launchRow.setOpaque(false);
 
         playBtn = new JButton("LAUNCH " + config.getGameVersion());
-        playBtn.setFont(new Font("SansSerif", Font.BOLD, 16));
+        playBtn.setFont(new Font(UI_FONT, Font.BOLD, 16));
         styleAccentButton(playBtn, ACCENT_DARK, Color.WHITE);
         playBtn.setPreferredSize(new Dimension(210, 50));
 
@@ -278,7 +316,7 @@ public final class FlixLauncherFrame extends JFrame {
         page.setBorder(BorderFactory.createEmptyBorder(8, 22, 22, 22));
 
         JLabel header = new JLabel("Installed Mods (.flixclient/instances/default/mods)");
-        header.setFont(new Font("SansSerif", Font.BOLD, 16));
+        header.setFont(new Font(UI_FONT, Font.BOLD, 16));
         header.setForeground(TEXT_MAIN);
 
         JList<String> list = new JList<>(modsModel);
@@ -347,8 +385,69 @@ public final class FlixLauncherFrame extends JFrame {
         page.add(infoCard("Cosmetics preview", "Custom capes are not implemented in this preview."));
         page.add(infoCard("Nametag badge", "Custom overhead logos are not implemented yet."));
         page.add(infoCard("Client menu", "An in-game ClickGUI is not included in this build."));
-        page.add(infoCard("Performance tools", "Sodium is a separate open-source performance mod installed from Modrinth."));
+        page.add(buildLocalSkinCard());
         return page;
+    }
+
+    private JPanel buildLocalSkinCard() {
+        JPanel card = infoCard("Local character skin",
+                "Choose a 64x64 PNG. It changes your own offline-client appearance only; other players will not see it.");
+        JLabel selectedSkin = new JLabel(localSkinDescription());
+        selectedSkin.setForeground(TEXT_MUTED);
+        selectedSkin.setFont(new Font(UI_FONT, Font.PLAIN, 11));
+
+        JButton chooseSkin = new JButton("Choose PNG");
+        styleAccentButton(chooseSkin, ACCENT_DARK, Color.WHITE);
+        chooseSkin.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle("Choose a 64x64 Minecraft skin PNG");
+            chooser.setFileFilter(new FileNameExtensionFilter("PNG images", "png"));
+            if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+                return;
+            }
+            Path source = chooser.getSelectedFile().toPath();
+            try {
+                java.awt.image.BufferedImage image = ImageIO.read(source.toFile());
+                if (image == null || image.getWidth() != 64 || image.getHeight() != 64) {
+                    throw new IllegalArgumentException("Select a valid 64x64 PNG skin.");
+                }
+                Path destination = config.getConfigDir().resolve("custom-skin.png");
+                Files.createDirectories(destination.getParent());
+                Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING);
+                selectedSkin.setText(localSkinDescription());
+                appendLog("[Flix] Local skin saved. Restart the game to apply it.");
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid skin", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        JButton clearSkin = new JButton("Reset");
+        styleAccentButton(clearSkin, BG_CARD, TEXT_MAIN);
+        clearSkin.addActionListener(e -> {
+            try {
+                Files.deleteIfExists(config.getConfigDir().resolve("custom-skin.png"));
+                selectedSkin.setText(localSkinDescription());
+                appendLog("[Flix] Local skin reset. Restart the game to apply it.");
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Could not reset skin", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        actions.setOpaque(false);
+        actions.add(chooseSkin);
+        actions.add(clearSkin);
+        card.add(Box.createVerticalStrut(8));
+        card.add(selectedSkin);
+        card.add(Box.createVerticalStrut(10));
+        card.add(actions);
+        return card;
+    }
+
+    private String localSkinDescription() {
+        return Files.isRegularFile(config.getConfigDir().resolve("custom-skin.png"))
+                ? "Custom skin selected"
+                : "No local skin selected";
     }
 
     private JPanel buildServersPage() {
@@ -357,7 +456,7 @@ public final class FlixLauncherFrame extends JFrame {
         page.setBorder(BorderFactory.createEmptyBorder(8, 22, 22, 22));
 
         JLabel title = new JLabel("Quick-Join Servers");
-        title.setFont(new Font("SansSerif", Font.BOLD, 16));
+        title.setFont(new Font(UI_FONT, Font.BOLD, 16));
         title.setForeground(TEXT_MAIN);
 
         JPanel list = new JPanel(new GridLayout(3, 1, 10, 10));
@@ -386,6 +485,8 @@ public final class FlixLauncherFrame extends JFrame {
         JComboBox<AccountType> accountCombo = new JComboBox<>(AccountType.values());
         accountCombo.setSelectedItem(config.getAccountType());
         styleCombo(accountCombo);
+        JLabel accountHelp = fieldLabel(
+                "Premium sign-in needs your Microsoft app ID; Local works offline only.");
 
         JComboBox<String> versionCombo = new JComboBox<>(GameLaunchService.SUPPORTED_VERSIONS);
         versionCombo.setSelectedItem(config.getGameVersion());
@@ -422,6 +523,12 @@ public final class FlixLauncherFrame extends JFrame {
                 config.isAutoInstallFpsPack());
         fpsCheck.setBackground(BG_CARD);
         fpsCheck.setForeground(TEXT_MAIN);
+        JCheckBox statsCheck = new JCheckBox("Share anonymous aggregate game-version stats (off by default)",
+                config.isTelemetryEnabled());
+        statsCheck.setBackground(BG_CARD);
+        statsCheck.setForeground(TEXT_MAIN);
+        JTextField statsEndpointField = new JTextField(config.getTelemetryEndpoint());
+        styleField(statsEndpointField);
 
         syncSettings = () -> {
             config.setUsername(usernameField.getText().trim().isEmpty() ? "Player" : usernameField.getText().trim());
@@ -431,6 +538,8 @@ public final class FlixLauncherFrame extends JFrame {
             config.setRamMb(ramSlider.getValue());
             config.setModJarPath(modJarField.getText().trim());
             config.setAutoInstallFpsPack(fpsCheck.isSelected());
+            config.setTelemetryEnabled(statsCheck.isSelected());
+            config.setTelemetryEndpoint(statsEndpointField.getText());
             config.save();
             if (playBtn != null) playBtn.setText("LAUNCH " + config.getGameVersion());
         };
@@ -444,17 +553,27 @@ public final class FlixLauncherFrame extends JFrame {
         });
 
         card.add(fieldLabel("Username")); card.add(usernameField); card.add(Box.createVerticalStrut(10));
-        card.add(fieldLabel("Account Type")); card.add(accountCombo); card.add(Box.createVerticalStrut(10));
+        card.add(fieldLabel("Account Type")); card.add(accountCombo); card.add(accountHelp);
+        card.add(Box.createVerticalStrut(10));
         card.add(fieldLabel("Minecraft Version")); card.add(versionCombo); card.add(Box.createVerticalStrut(10));
         card.add(ramLabel); card.add(ramSlider); card.add(Box.createVerticalStrut(10));
         card.add(fieldLabel("FlixClient Mod JAR Path")); card.add(jarRow); card.add(Box.createVerticalStrut(12));
         card.add(fpsCheck); card.add(Box.createVerticalStrut(14));
+        card.add(statsCheck);
+        card.add(fieldLabel("Self-hosted stats API URL (HTTPS)"));
+        card.add(statsEndpointField);
+        card.add(fieldLabel("Only Minecraft version and temporary session presence are sent; no name or server data."));
+        card.add(Box.createVerticalStrut(14));
         card.add(saveBtn);
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setBackground(BG_APP);
         wrapper.setBorder(BorderFactory.createEmptyBorder(8, 22, 22, 22));
-        wrapper.add(card, BorderLayout.NORTH);
+        JScrollPane settingsScroll = new JScrollPane(card);
+        settingsScroll.setBorder(null);
+        settingsScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        settingsScroll.getViewport().setBackground(BG_APP);
+        wrapper.add(settingsScroll, BorderLayout.CENTER);
         return wrapper;
     }
 
@@ -610,10 +729,10 @@ public final class FlixLauncherFrame extends JFrame {
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
         JLabel t = new JLabel(title);
-        t.setFont(new Font("SansSerif", Font.BOLD, 15));
+        t.setFont(new Font(UI_FONT, Font.BOLD, 15));
         t.setForeground(ACCENT_LIGHT);
         JLabel b = new JLabel("<html><body style='width:220px'>" + body + "</body></html>");
-        b.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        b.setFont(new Font(UI_FONT, Font.PLAIN, 12));
         b.setForeground(TEXT_MUTED);
         p.add(t);
         p.add(Box.createVerticalStrut(8));
@@ -624,7 +743,7 @@ public final class FlixLauncherFrame extends JFrame {
     private JLabel fieldLabel(String text) {
         JLabel l = new JLabel(text);
         l.setForeground(TEXT_MUTED);
-        l.setFont(new Font("SansSerif", Font.BOLD, 12));
+        l.setFont(new Font(UI_FONT, Font.BOLD, 12));
         l.setAlignmentX(JComponent.LEFT_ALIGNMENT);
         return l;
     }
@@ -651,6 +770,41 @@ public final class FlixLauncherFrame extends JFrame {
         b.setForeground(fg);
         b.setFocusPainted(false);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setContentAreaFilled(false);
+        b.setOpaque(false);
         b.setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 18));
+        b.setUI(new BasicButtonUI() {
+            @Override
+            public void paint(Graphics g, JComponent component) {
+                JButton button = (JButton) component;
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color fill = button.getBackground();
+                if (!button.isEnabled()) {
+                    fill = new Color(48, 49, 61);
+                } else if (button.getModel().isPressed()) {
+                    fill = fill.darker();
+                } else if (button.getModel().isRollover()) {
+                    fill = fill.brighter();
+                }
+                g2.setColor(fill);
+                g2.fillRoundRect(0, 0, button.getWidth(), button.getHeight(), 14, 14);
+                g2.setColor(new Color(255, 255, 255, 24));
+                g2.drawRoundRect(0, 0, button.getWidth() - 1, button.getHeight() - 1, 14, 14);
+                g2.dispose();
+                super.paint(g, component);
+            }
+        });
+        b.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                if (b.isEnabled()) b.setBackground(bg.brighter());
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                b.setBackground(bg);
+            }
+        });
     }
 }

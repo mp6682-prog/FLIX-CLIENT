@@ -69,7 +69,7 @@ public final class GameLaunchService {
         }
         if (config.getAccountType() == AccountType.MICROSOFT) {
             throw new IllegalStateException(
-                    "Microsoft sign-in is not implemented yet. Use offline mode only for single-player or servers that allow it."
+                    "Premium sign-in is not configured. A Microsoft Entra public application ID and OAuth sign-in are required. Choose Local (offline) for single-player or servers that allow offline accounts."
             );
         }
 
@@ -105,9 +105,11 @@ public final class GameLaunchService {
         cmd.add("--version"); cmd.add(config.getGameVersion());
         cmd.add("--gameDir"); cmd.add(config.getGameDir());
         cmd.add("--assetsDir"); cmd.add(prep.assetsDir().toString());
+        cmd.add("--assetIndex"); cmd.add(prep.assetIndexId());
         cmd.add("--uuid"); cmd.add(offlineUuid);
         cmd.add("--accessToken"); cmd.add(accessToken);
         cmd.add("--userType"); cmd.add("legacy");
+        cmd.add("--versionType"); cmd.add("release");
 
         log.accept("[Flix] Booting Fabric KnotClient (" + config.getGameVersion() + ", " + ram + " MB RAM)...");
         ProcessBuilder pb = new ProcessBuilder(cmd);
@@ -115,12 +117,16 @@ public final class GameLaunchService {
         pb.redirectErrorStream(true);
 
         Process process = pb.start();
+        StatsClient.Session statsSession = StatsClient.start(config, log);
         Thread reader = new Thread(() -> {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                 String line;
                 while ((line = br.readLine()) != null) log.accept(line);
             } catch (Exception ignored) {
             } finally {
+                if (statsSession != null) {
+                    statsSession.close();
+                }
                 onExit.run();
             }
         }, "flix-game-log");

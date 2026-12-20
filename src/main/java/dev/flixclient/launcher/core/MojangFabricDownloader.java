@@ -1,6 +1,7 @@
 package dev.flixclient.launcher.core;
 
 import java.io.InputStream;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -11,9 +12,15 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,13 +35,15 @@ public final class MojangFabricDownloader {
     private static final String VERSION_MANIFEST_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private static final String FABRIC_META_BASE = "https://meta.fabricmc.net/v2/versions/loader/";
     private static final String MAVEN_BASE = "https://maven.fabricmc.net/";
+    private static final String ASSET_BASE = "https://resources.download.minecraft.net/";
 
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    public record PreparedClasspath(List<String> classpathEntries, Path nativesDir, Path assetsDir) {}
+    public record PreparedClasspath(List<String> classpathEntries, Path nativesDir, Path assetsDir,
+                                    String assetIndexId) {}
 
     public PreparedClasspath prepareGame(LauncherConfig config, Consumer<String> log) throws Exception {
         Path root = config.getConfigDir();
@@ -69,17 +78,19 @@ public final class MojangFabricDownloader {
             downloadFile(clientJarUrl, clientJar);
         }
 
-        // 2. Download asset index & sample assets folder structure
+        // 2. Download the asset index and its referenced files, including sounds.
         String assetIndexUrl = extractJsonString(versionJson, "\"assetIndex\"\\s*:\\s*\\{[^}]*\"url\"\\s*:\\s*\"([^\"]+)\"");
         String assetIndexId = extractJsonString(versionJson, "\"assetIndex\"\\s*:\\s*\\{[^}]*\"id\"\\s*:\\s*\"([^\"]+)\"");
-        if (assetIndexUrl != null && assetIndexId != null) {
-            Path indexFile = assetsDir.resolve("indexes").resolve(assetIndexId + ".json");
-            if (!Files.exists(indexFile)) {
-                log.accept("[Flix][DL] Downloading asset index " + assetIndexId + "...");
-                Files.createDirectories(indexFile.getParent());
-                Files.writeString(indexFile, getText(assetIndexUrl), StandardCharsets.UTF_8);
-            }
+        if (assetIndexUrl == null || assetIndexId == null) {
+            throw new IllegalStateException("Minecraft asset index is missing for version " + mcVersion + ".");
         }
+        Path indexFile = assetsDir.resolve("indexes").resolve(assetIndexId + ".json");
+        if (!Files.exists(indexFile)) {
+            log.accept("[Flix][DL] Downloading asset index " + assetIndexId + "...");
+            Files.createDirectories(indexFile.getParent());
+            Files.writeString(indexFile, getText(assetIndexUrl), StandardCharsets.UTF_8);
+        }
+        downloadAssets(Files.readString(indexFile, StandardCharsets.UTF_8), assetsDir, log);
 
         Set<String> classpath = new LinkedHashSet<>();
         if (Files.exists(clientJar)) {
@@ -151,7 +162,84 @@ public final class MojangFabricDownloader {
             Files.copy(modJar, synced, StandardCopyOption.REPLACE_EXISTING);
         }
 
-        return new PreparedClasspath(new ArrayList<>(classpath), nativesDir, assetsDir);
+        return new PreparedClasspath(new ArrayList<>(classpath), nativesDir, assetsDir, assetIndexId);
+    }
+
+    private void downloadAssets(String assetIndexJson, Path assetsDir, Consumer<String> log) throws Exception {
+        Matcher matcher = Pattern.compile("\"hash\"\\s*:\\s*\"([a-f0-9]{40})\"\\s*,\\s*\"size\"\\s*:\\s*(\\d+)")
+                .matcher(assetIndexJson);
+        Map<String, Long> assets = new LinkedHashMap<>();
+        while (matcher.find()) {
+            assets.put(matcher.group(1), Long.parseLong(matcher.group(2)));
+        }
+        if (assets.isEmpty()) {
+            throw new IllegalStateException("Minecraft asset index contains no downloadable assets.");
+        }
+        List<Map.Entry<String, Long>> missingAssets = new ArrayList<>();
+        for (Map.Entry<String, Long> asset : assets.entrySet()) {
+            String hash = asset.getKey();
+            Path target = assetsDir.resolve("objects").resolve(hash.substring(0, 2)).resolve(hash);
+            if (!Files.isRegularFile(target) || Files.size(target) != asset.getValue()) {
+                missingAssets.add(asset);
+            }
+        }
+        int missingCount = missingAssets.size();
+        if (missingCount > 0) {
+            log.accept("[Flix][DL] Downloading " + missingCount + " missing Minecraft assets (including audio)...");
+        }
+
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        List<Future<?>> downloads = new ArrayList<>();
+        AtomicInteger completed = new AtomicInteger();
+        try {
+            for (Map.Entry<String, Long> asset : missingAssets) {
+                String hash = asset.getKey();
+                long expectedSize = asset.getValue();
+                Path target = assetsDir.resolve("objects").resolve(hash.substring(0, 2)).resolve(hash);
+                downloads.add(executor.submit(() -> {
+                    Path temporary = target.resolveSibling(target.getFileName() + ".part");
+                    try {
+                        downloadFile(ASSET_BASE + hash.substring(0, 2) + "/" + hash, temporary);
+                        if (Files.size(temporary) != expectedSize) {
+                            throw new IOException("Downloaded Minecraft asset has an unexpected size: " + hash);
+                        }
+                        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+                        int count = completed.incrementAndGet();
+                        if (count % 100 == 0) {
+                            log.accept("[Flix][DL] Downloaded " + count + " of " + missingCount
+                                    + " missing assets...");
+                        }
+                    } catch (Exception ex) {
+                        throw new java.util.concurrent.CompletionException(ex);
+                    } finally {
+                        try {
+                            Files.deleteIfExists(temporary);
+                        } catch (IOException ignored) {
+                        }
+                    }
+                }));
+            }
+
+            for (Future<?> download : downloads) {
+                download.get();
+            }
+        } catch (java.util.concurrent.ExecutionException ex) {
+            for (Future<?> download : downloads) {
+                download.cancel(true);
+            }
+            Throwable cause = ex.getCause();
+            throw new IOException("Failed to download Minecraft sound or resource assets.",
+                    cause == null ? ex : cause);
+        } catch (InterruptedException ex) {
+            for (Future<?> download : downloads) {
+                download.cancel(true);
+            }
+            Thread.currentThread().interrupt();
+            throw ex;
+        } finally {
+            executor.shutdownNow();
+        }
+        log.accept("[Flix][DL] Minecraft assets ready (" + assets.size() + " indexed files).");
     }
 
     private void extractNatives(Path jar, Path nativesDir) {
