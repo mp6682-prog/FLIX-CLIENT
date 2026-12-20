@@ -23,6 +23,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.ImageIcon;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -42,6 +43,7 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -88,6 +90,7 @@ public final class FlixLauncherFrame extends JFrame {
     public FlixLauncherFrame(LauncherConfig config) {
         this.config = config;
         setTitle("Flix Client");
+        setIconImage(loadLogoIcon(64).getImage());
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1080, 680);
         setMinimumSize(new Dimension(920, 580));
@@ -124,10 +127,11 @@ public final class FlixLauncherFrame extends JFrame {
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
         side.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, BORDER));
 
-        JLabel logo = new JLabel("FLIX CLIENT");
+        JLabel logo = new JLabel("FLIX CLIENT", loadLogoIcon(40), JLabel.LEFT);
         logo.setFont(new Font(UI_FONT, Font.BOLD, 20));
         logo.setForeground(ACCENT_LIGHT);
-        logo.setBorder(BorderFactory.createEmptyBorder(22, 20, 4, 20));
+        logo.setIconTextGap(10);
+        logo.setBorder(BorderFactory.createEmptyBorder(14, 14, 4, 10));
 
         JLabel tag = new JLabel("FABRIC CLIENT PREVIEW");
         tag.setFont(new Font(UI_FONT, Font.BOLD, 9));
@@ -155,6 +159,16 @@ public final class FlixLauncherFrame extends JFrame {
         side.add(Box.createVerticalStrut(18));
 
         return side;
+    }
+
+    private ImageIcon loadLogoIcon(int size) {
+        java.net.URL logoUrl = FlixLauncherFrame.class.getResource("/flixclient-logo.png");
+        if (logoUrl == null) {
+            throw new IllegalStateException("Missing launcher logo resource: /flixclient-logo.png");
+        }
+        Image logo = new ImageIcon(logoUrl).getImage()
+                .getScaledInstance(size, size, Image.SCALE_SMOOTH);
+        return new ImageIcon(logo);
     }
 
     private JButton navButton(String label, String pageKey, boolean selected) {

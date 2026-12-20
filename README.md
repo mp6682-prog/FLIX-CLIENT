@@ -9,6 +9,7 @@ textures, and other resources; a count of thousands is expected on first setup.
 The launcher opens to a Flix gradient sunset scene with a lightly animated,
 translucent Play button and a translucent rocket launch sequence while setup
 downloads are running.
+The supplied Flix logo is used for the launcher window icon and sidebar.
 Local/offline profiles are available; premium Microsoft sign-in is not yet
 implemented.
 
@@ -53,7 +54,7 @@ gradle :mod-reference:build
 Run the launcher with:
 
 ```bash
-java -jar build/libs/flix-client-launcher-3.2.0.jar
+java -jar build/libs/flix-client-launcher-3.2.1.jar
 ```
 
 On Windows, double-click `run-launcher.bat`. The mod JAR is built at
