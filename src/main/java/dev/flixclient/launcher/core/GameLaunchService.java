@@ -15,13 +15,19 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class GameLaunchService {
-    public static final String[] SUPPORTED_VERSIONS = {"1.21.4"};
+    public static final String[] SUPPORTED_VERSIONS = {
+        "1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.19.4", "1.18.2", "1.16.5"
+    };
 
     private final MojangFabricDownloader downloader = new MojangFabricDownloader();
     private final ModrinthModInstaller modInstaller = new ModrinthModInstaller();
 
+    public Path getInstanceDir(LauncherConfig config) {
+        return Path.of(config.getGameDir()).resolve("mc-" + config.getGameVersion());
+    }
+
     public Path getModsDir(LauncherConfig config) {
-        return Path.of(config.getGameDir()).resolve("mods");
+        return getInstanceDir(config).resolve("mods");
     }
 
     public List<String> listInstalledMods(LauncherConfig config) {
@@ -39,24 +45,28 @@ public final class GameLaunchService {
     }
 
     public void prepareInstance(LauncherConfig config, Consumer<String> log) throws Exception {
-        Path gameDir = Path.of(config.getGameDir());
+        Path gameDir = getInstanceDir(config);
         Path modsDir = getModsDir(config);
         Path configDir = gameDir.resolve("config");
         Files.createDirectories(modsDir);
         Files.createDirectories(configDir);
 
-        Path modJar = Path.of(config.getModJarPath());
-        Path bundledMod = Path.of(GameLaunchService.class.getProtectionDomain()
-                .getCodeSource().getLocation().toURI()).resolveSibling("flixclient-0.1.0-dev.jar");
-        if (!Files.isRegularFile(modJar) && Files.isRegularFile(bundledMod)) {
-            modJar = bundledMod;
-        }
-        if (Files.exists(modJar)) {
-            Path targetMod = modsDir.resolve(modJar.getFileName());
-            Files.copy(modJar, targetMod, StandardCopyOption.REPLACE_EXISTING);
-            log.accept("[Flix] Synced mod JAR -> " + targetMod.getFileName());
+        if ("1.21.4".equals(config.getGameVersion())) {
+            Path modJar = Path.of(config.getModJarPath());
+            Path bundledMod = Path.of(GameLaunchService.class.getProtectionDomain()
+                    .getCodeSource().getLocation().toURI()).resolveSibling("flixclient-0.1.0-dev.jar");
+            if (!Files.isRegularFile(modJar) && Files.isRegularFile(bundledMod)) {
+                modJar = bundledMod;
+            }
+            if (Files.isRegularFile(modJar)) {
+                Path targetMod = modsDir.resolve(modJar.getFileName());
+                Files.copy(modJar, targetMod, StandardCopyOption.REPLACE_EXISTING);
+                log.accept("[Flix] Synced Flix HUD and local skin mod.");
+            } else {
+                log.accept("[Flix] Flix HUD mod JAR not found; continuing without Flix HUD.");
+            }
         } else {
-            log.accept("[Flix] Warning: Mod JAR not found at " + modJar);
+            log.accept("[Flix] Flix HUD and local skin features are available on Minecraft 1.21.4 only.");
         }
 
         modInstaller.installPerformanceMods(config.getGameVersion(), modsDir,
@@ -64,8 +74,8 @@ public final class GameLaunchService {
     }
 
     public Process launch(LauncherConfig config, Consumer<String> log, Runnable onExit) throws Exception {
-        if (!"1.21.4".equals(config.getGameVersion())) {
-            throw new IllegalArgumentException("This Flix preview currently supports Minecraft 1.21.4 only.");
+        if (!List.of(SUPPORTED_VERSIONS).contains(config.getGameVersion())) {
+            throw new IllegalArgumentException("Unsupported Minecraft version: " + config.getGameVersion());
         }
         if (config.getAccountType() == AccountType.MICROSOFT) {
             throw new IllegalStateException(
@@ -103,7 +113,7 @@ public final class GameLaunchService {
         cmd.add("net.fabricmc.loader.impl.launch.knot.KnotClient");
         cmd.add("--username"); cmd.add(config.getUsername());
         cmd.add("--version"); cmd.add(config.getGameVersion());
-        cmd.add("--gameDir"); cmd.add(config.getGameDir());
+        cmd.add("--gameDir"); cmd.add(getInstanceDir(config).toString());
         cmd.add("--assetsDir"); cmd.add(prep.assetsDir().toString());
         cmd.add("--assetIndex"); cmd.add(prep.assetIndexId());
         cmd.add("--uuid"); cmd.add(offlineUuid);
@@ -113,7 +123,7 @@ public final class GameLaunchService {
 
         log.accept("[Flix] Booting Fabric KnotClient (" + config.getGameVersion() + ", " + ram + " MB RAM)...");
         ProcessBuilder pb = new ProcessBuilder(cmd);
-        pb.directory(Path.of(config.getGameDir()).toFile());
+        pb.directory(getInstanceDir(config).toFile());
         pb.redirectErrorStream(true);
 
         Process process = pb.start();

@@ -240,14 +240,18 @@ public final class FlixLauncherFrame extends JFrame {
         page.setBackground(BG_APP);
         page.setBorder(BorderFactory.createEmptyBorder(8, 22, 22, 22));
 
-        // Branded launch card.
+        // Original Flix sunset scene with a pixel-art silhouette.
         JPanel hero = new JPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setPaint(new GradientPaint(0, 0, new Color(58, 28, 130), getWidth(), getHeight(), new Color(18, 20, 34)));
+                g2.setPaint(new GradientPaint(0, 0, new Color(53, 38, 111),
+                        getWidth() * 0.6f, getHeight(), new Color(21, 22, 38)));
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
+                paintSunsetScene(g2, getWidth(), getHeight());
+                g2.setColor(new Color(255, 255, 255, 28));
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
                 g2.dispose();
             }
         };
@@ -263,7 +267,7 @@ public final class FlixLauncherFrame extends JFrame {
         hTitle.setFont(new Font(UI_FONT, Font.BOLD, 34));
         hTitle.setForeground(Color.WHITE);
 
-        JLabel hSub = new JLabel("Sodium performance • Live FPS HUD • Press F8 to toggle the HUD");
+        JLabel hSub = new JLabel("Fabric versions • Sodium performance • Live FPS HUD on 1.21.4");
         hSub.setFont(new Font(UI_FONT, Font.PLAIN, 14));
         hSub.setForeground(new Color(225, 220, 250));
 
@@ -302,7 +306,7 @@ public final class FlixLauncherFrame extends JFrame {
         JPanel cards = new JPanel(new GridLayout(1, 3, 14, 0));
         cards.setOpaque(false);
         cards.add(infoCard("Performance", "Fabric API installs for the HUD; enable Sodium in settings for optimization."));
-        cards.add(infoCard("FPS HUD", "The live FPS counter appears at the top-right. Press F8 to show or hide it."));
+        cards.add(infoCard("FPS HUD", "Flix HUD and local skin are available on Minecraft 1.21.4. Press F8 to toggle the HUD."));
         cards.add(infoCard("Offline Preview", "Microsoft sign-in is unavailable. Offline mode is for single-player and servers that allow it."));
 
         page.add(hero, BorderLayout.NORTH);
@@ -310,12 +314,92 @@ public final class FlixLauncherFrame extends JFrame {
         return page;
     }
 
+    private void paintSunsetScene(Graphics2D graphics, int width, int height) {
+        int left = (int) (width * 0.54);
+        int sceneWidth = width - left;
+        if (sceneWidth < 180 || height < 120) {
+            return;
+        }
+
+        Graphics2D scene = (Graphics2D) graphics.create();
+        scene.clipRect(left, 0, sceneWidth, height);
+        scene.translate(left, 0);
+        scene.scale(sceneWidth / 390.0, height / 230.0);
+        scene.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+
+        scene.setPaint(new GradientPaint(0, 0, new Color(67, 55, 127),
+                0, 190, new Color(248, 145, 105)));
+        scene.fillRect(0, 0, 390, 230);
+
+        scene.setColor(new Color(255, 205, 143, 45));
+        scene.fillOval(220, 14, 150, 150);
+        scene.setColor(new Color(255, 219, 155));
+        scene.fillRect(263, 49, 64, 64);
+        scene.setColor(new Color(255, 234, 188, 180));
+        scene.fillRect(271, 57, 48, 48);
+
+        scene.setColor(new Color(114, 91, 137));
+        scene.fillPolygon(new int[]{0, 0, 75, 120, 168, 206, 256, 305, 390, 390},
+                new int[]{158, 133, 100, 133, 106, 138, 119, 144, 112, 166}, 10);
+        scene.setColor(new Color(87, 76, 117));
+        scene.fillPolygon(new int[]{0, 0, 48, 102, 143, 183, 230, 279, 339, 390, 390},
+                new int[]{181, 154, 131, 165, 137, 171, 146, 177, 150, 172, 190}, 11);
+
+        scene.setColor(new Color(51, 61, 65));
+        scene.fillRect(0, 174, 390, 56);
+        scene.setColor(new Color(90, 113, 85));
+        scene.fillRect(0, 171, 390, 10);
+        scene.setColor(new Color(119, 139, 94));
+        scene.fillRect(0, 171, 390, 3);
+        scene.setColor(new Color(67, 76, 69));
+        scene.fillRect(0, 181, 390, 49);
+
+        // Block-built traveler sits at the edge facing the sunset.
+        scene.setColor(new Color(31, 31, 43));
+        scene.fillRect(137, 94, 31, 31);
+        scene.fillRect(137, 88, 31, 10);
+        scene.fillRect(132, 98, 8, 24);
+        scene.setColor(new Color(194, 139, 103));
+        scene.fillRect(143, 101, 19, 17);
+        scene.setColor(new Color(49, 39, 43));
+        scene.fillRect(143, 101, 19, 5);
+        scene.fillRect(154, 109, 8, 5);
+
+        scene.setColor(new Color(63, 91, 108));
+        scene.fillRect(139, 124, 29, 30);
+        scene.setColor(new Color(79, 111, 130));
+        scene.fillRect(145, 127, 17, 25);
+        scene.setColor(new Color(45, 54, 72));
+        scene.fillRect(134, 128, 9, 23);
+        scene.fillRect(165, 128, 8, 25);
+        scene.setColor(new Color(35, 40, 54));
+        scene.fillRect(143, 152, 25, 11);
+        scene.fillRect(161, 152, 34, 9);
+        scene.fillRect(185, 157, 10, 15);
+        scene.fillRect(185, 168, 21, 8);
+
+        scene.setColor(new Color(208, 155, 112));
+        scene.fillRect(172, 133, 9, 19);
+        scene.fillRect(178, 147, 12, 7);
+        scene.setColor(new Color(35, 40, 54));
+        scene.fillRect(178, 151, 15, 7);
+
+        scene.setColor(new Color(190, 149, 111));
+        scene.fillRect(91, 171, 114, 5);
+        scene.setColor(new Color(70, 87, 72));
+        scene.fillRect(91, 176, 114, 6);
+        scene.setColor(new Color(34, 40, 50));
+        scene.fillRect(102, 182, 7, 24);
+        scene.fillRect(189, 182, 7, 24);
+        scene.dispose();
+    }
+
     private JPanel buildModsPage() {
         JPanel page = new JPanel(new BorderLayout(12, 12));
         page.setBackground(BG_APP);
         page.setBorder(BorderFactory.createEmptyBorder(8, 22, 22, 22));
 
-        JLabel header = new JLabel("Installed Mods (.flixclient/instances/default/mods)");
+        JLabel header = new JLabel("Installed Fabric Mods · Minecraft " + config.getGameVersion());
         header.setFont(new Font(UI_FONT, Font.BOLD, 16));
         header.setForeground(TEXT_MAIN);
 

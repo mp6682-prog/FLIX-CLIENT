@@ -1,8 +1,11 @@
 # FLIX CLIENT
 
 This repository contains a Java desktop launcher and a Fabric client preview
-for Minecraft 1.21.4. The preview includes a live FPS HUD, downloads Minecraft
+for Minecraft 1.21.4, 1.21.3, 1.21.1, 1.20.6, 1.20.4, 1.19.4, 1.18.2, and
+1.16.5. The preview includes a live FPS HUD on 1.21.4, downloads Minecraft
 assets including audio, and can install compatible Fabric mods from Modrinth.
+The first launch downloads the selected version's required sounds, music,
+textures, and other resources; a count of thousands is expected on first setup.
 Local/offline profiles are available; premium Microsoft sign-in is not yet
 implemented.
 
@@ -17,6 +20,8 @@ implemented.
 - The Premium account choice is shown but cannot launch until Microsoft OAuth
   is implemented and configured with an Entra public application ID.
 - The FPS counter is shown in the top-right; press F8 to toggle it.
+- Each Minecraft version uses its own instance/mods folder. The Flix HUD and
+  local skin features in this release are built for 1.21.4 only.
 - The Cosmetics page accepts a 64x64 PNG for a local-only skin preview. Other
   players will not see this skin.
 - Telemetry is off by default. If enabled, it sends only the Minecraft version
@@ -24,8 +29,9 @@ implemented.
   `stats-server/README.md`; no public server is deployed by this repository.
 - Fabric API is installed automatically for the HUD. Sodium is installed when
   its optimization option is enabled.
-- The Mods page can search and install Fabric mods from Modrinth for Minecraft
-  1.21.4, or add mod JAR files manually.
+- The Mods page can search and install Fabric mods from Modrinth for the
+  selected version, or add mod JAR files manually.
+- Minecraft 1.8.9 is not included because it predates Fabric Loader.
 
 ## Build and test
 
@@ -39,7 +45,7 @@ gradle :mod-reference:build
 Run the launcher with:
 
 ```bash
-java -jar build/libs/flix-client-launcher-3.1.0.jar
+java -jar build/libs/flix-client-launcher-3.2.0.jar
 ```
 
 On Windows, double-click `run-launcher.bat`. The mod JAR is built at

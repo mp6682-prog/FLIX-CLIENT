@@ -49,7 +49,8 @@ public final class MojangFabricDownloader {
         Path root = config.getConfigDir();
         Path versionsDir = root.resolve("versions").resolve(config.getGameVersion());
         Path libsDir = root.resolve("libraries");
-        Path nativesDir = Path.of(config.getGameDir()).resolve("natives");
+        Path nativesDir = Path.of(config.getGameDir())
+                .resolve("mc-" + config.getGameVersion()).resolve("natives");
         Path assetsDir = root.resolve("assets");
         Files.createDirectories(versionsDir);
         Files.createDirectories(libsDir);
@@ -154,14 +155,6 @@ public final class MojangFabricDownloader {
             }
         }
 
-        // 5. Include FlixClient mod JAR on classpath reference / mods sync
-        Path modJar = Path.of(config.getModJarPath());
-        if (Files.exists(modJar)) {
-            Path synced = Path.of(config.getGameDir()).resolve("mods").resolve(modJar.getFileName());
-            Files.createDirectories(synced.getParent());
-            Files.copy(modJar, synced, StandardCopyOption.REPLACE_EXISTING);
-        }
-
         return new PreparedClasspath(new ArrayList<>(classpath), nativesDir, assetsDir, assetIndexId);
     }
 
@@ -185,7 +178,8 @@ public final class MojangFabricDownloader {
         }
         int missingCount = missingAssets.size();
         if (missingCount > 0) {
-            log.accept("[Flix][DL] Downloading " + missingCount + " missing Minecraft assets (including audio)...");
+            log.accept("[Flix][DL] Downloading " + missingCount
+                    + " Minecraft resource files (including sounds and music)...");
         }
 
         ExecutorService executor = Executors.newFixedThreadPool(8);
@@ -239,7 +233,7 @@ public final class MojangFabricDownloader {
         } finally {
             executor.shutdownNow();
         }
-        log.accept("[Flix][DL] Minecraft assets ready (" + assets.size() + " indexed files).");
+        log.accept("[Flix][DL] Minecraft resources and audio ready (" + assets.size() + " indexed files).");
     }
 
     private void extractNatives(Path jar, Path nativesDir) {

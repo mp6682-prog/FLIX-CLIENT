@@ -22,14 +22,14 @@ jobs:
       - name: Package preview
         run: |
           mkdir -p release/build/libs
-          cp build/libs/flix-client-launcher-3.1.0.jar release/build/libs/
+          cp build/libs/flix-client-launcher-3.2.0.jar release/build/libs/
           cp mod-reference/build/libs/mod-reference-0.1.0-dev.jar release/build/libs/flixclient-0.1.0-dev.jar
           cp README.md run-launcher.bat run-launcher.sh release/
           cp -R stats-server release/
-          (cd release && zip -qr ../flix-client-3.1.0-preview.zip .)
+          (cd release && zip -qr ../flix-client-3.2.0-preview.zip .)
       - uses: actions/upload-artifact@v4
         with:
-          name: flix-client-3.1.0-preview
+          name: flix-client-3.2.0-preview
           path: |
-            flix-client-3.1.0-preview.zip
+            flix-client-3.2.0-preview.zip
             release/build/libs/*.jar
