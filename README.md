@@ -1,19 +1,35 @@
 # FLIX CLIENT
 
-This repository currently contains the Flix launcher source code. It is an early
-source preview, not a ready-to-play client download.
+This repository contains a Java desktop launcher and a small Fabric mod preview.
+The launcher can launch offline-mode instances for testing; Microsoft account
+authentication is not included.
 
 ## Current status
 
-- The Flix client mod JAR is not included, so the launcher cannot install or run
-  the Flix client yet.
 - Microsoft sign-in is not implemented. Selecting Microsoft will stop with an
   explanatory error instead of sending a placeholder token to Minecraft.
 - Offline mode does not authenticate an account. Use it only for single-player
   or servers that explicitly allow offline-mode accounts; it does not bypass
   authentication on online-mode servers.
-- No installable release has been published. A release can be prepared after
-  the mod JAR and working Microsoft sign-in are available.
+- Microsoft accounts require a separate implementation and application ID.
+
+## Build and test
+
+Build the launcher and mod with Java 21:
+
+```bash
+gradle build
+gradle :mod-reference:build
+```
+
+Run the launcher with:
+
+```bash
+java -jar build/libs/flix-client-launcher-3.0.0.jar
+```
+
+On Windows, double-click `run-launcher.bat`. The mod JAR is built at
+`mod-reference/build/libs/mod-reference-0.1.0-dev.jar`.
 
 ## Run the launcher source
 

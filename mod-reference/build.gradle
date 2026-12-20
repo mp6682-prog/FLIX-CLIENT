@@ -1,0 +1,29 @@
+plugins {
+    id 'java'
+}
+
+version = '0.1.0-dev'
+group = 'dev.flixclient'
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+jar {
+    exclude 'net/fabricmc/**'
+    manifest {
+        attributes(
+            'Implementation-Title': 'Flix Client',
+            'Implementation-Version': project.version
+        )
+    }
+}

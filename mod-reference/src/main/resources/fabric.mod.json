@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "flixclient",
-  "version": "0.1.0-dev",
+  "version": "${version}",
   "name": "Flix Client",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "dev.flixclient.FlixClient"
+      "dev.flixclient.client.FlixClient"
     ]
   },
   "mixins": [
