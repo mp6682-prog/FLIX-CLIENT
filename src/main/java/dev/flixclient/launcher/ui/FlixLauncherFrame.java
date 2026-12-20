@@ -32,6 +32,7 @@ import javax.imageio.ImageIO;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.AlphaComposite;
 import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.Dimension;
@@ -80,6 +81,9 @@ public final class FlixLauncherFrame extends JFrame {
     private Runnable syncSettings;
     private Timer animationTimer;
     private float animationPhase;
+    private JPanel launchHero;
+    private boolean launchAnimationActive;
+    private String launchStatus = "Preparing Minecraft...";
 
     public FlixLauncherFrame(LauncherConfig config) {
         this.config = config;
@@ -253,11 +257,15 @@ public final class FlixLauncherFrame extends JFrame {
                         getWidth() * 0.6f, getHeight(), new Color(21, 22, 38)));
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
                 paintSunsetScene(g2, getWidth(), getHeight());
+                if (launchAnimationActive) {
+                    paintLaunchOverlay(g2, getWidth(), getHeight());
+                }
                 g2.setColor(new Color(255, 255, 255, 28));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
                 g2.dispose();
             }
         };
+        launchHero = hero;
         hero.setOpaque(false);
         hero.setPreferredSize(new Dimension(0, 230));
         hero.setBorder(BorderFactory.createEmptyBorder(30, 30, 30, 30));
@@ -284,7 +292,8 @@ public final class FlixLauncherFrame extends JFrame {
 
         playBtn = new JButton("LAUNCH " + config.getGameVersion());
         playBtn.setFont(new Font(UI_FONT, Font.BOLD, 16));
-        styleAccentButton(playBtn, ACCENT_DARK, Color.WHITE);
+        Color translucentPlay = new Color(102, 51, 224, 222);
+        styleAccentButton(playBtn, translucentPlay, Color.WHITE);
         playBtn.setPreferredSize(new Dimension(210, 50));
 
         stopBtn = new JButton("STOP");
@@ -322,7 +331,7 @@ public final class FlixLauncherFrame extends JFrame {
             hero.repaint();
             if (playBtn != null) {
                 float pulse = (float) ((Math.sin(animationPhase) + 1.0) / 2.0);
-                playBtn.setBackground(blend(ACCENT_DARK, ACCENT_LIGHT, 0.08f + pulse * 0.10f));
+                playBtn.setBackground(blend(translucentPlay, ACCENT_LIGHT, 0.08f + pulse * 0.10f));
                 playBtn.repaint();
             }
         });
@@ -335,8 +344,49 @@ public final class FlixLauncherFrame extends JFrame {
         return new Color(
                 (int) (start.getRed() + (end.getRed() - start.getRed()) * mix),
                 (int) (start.getGreen() + (end.getGreen() - start.getGreen()) * mix),
-                (int) (start.getBlue() + (end.getBlue() - start.getBlue()) * mix)
+                (int) (start.getBlue() + (end.getBlue() - start.getBlue()) * mix),
+                (int) (start.getAlpha() + (end.getAlpha() - start.getAlpha()) * mix)
         );
+    }
+
+    private void paintLaunchOverlay(Graphics2D graphics, int width, int height) {
+        Graphics2D overlay = (Graphics2D) graphics.create();
+        overlay.setComposite(AlphaComposite.SrcOver.derive(0.34f));
+        overlay.setColor(new Color(7, 9, 20));
+        overlay.fillRoundRect(0, 0, width, height, 20, 20);
+        overlay.setComposite(AlphaComposite.SrcOver);
+
+        double progress = (System.nanoTime() % 1_800_000_000L) / 1_800_000_000.0;
+        int rocketX = (int) (width * 0.77);
+        int rocketY = height - 38 - (int) (progress * Math.max(80, height - 74));
+        paintRocket(overlay, rocketX, rocketY);
+
+        overlay.setFont(new Font(UI_FONT, Font.BOLD, 14));
+        overlay.setColor(new Color(255, 255, 255, 230));
+        overlay.drawString(launchStatus, width / 2 - overlay.getFontMetrics().stringWidth(launchStatus) / 2,
+                height - 20);
+        overlay.dispose();
+    }
+
+    private void paintRocket(Graphics2D graphics, int x, int y) {
+        Graphics2D rocket = (Graphics2D) graphics.create();
+        rocket.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        rocket.setColor(new Color(255, 255, 255, 35));
+        rocket.fillOval(x - 24, y - 25, 48, 48);
+        rocket.setColor(new Color(220, 224, 240));
+        rocket.fillRoundRect(x - 9, y - 23, 18, 38, 9, 9);
+        rocket.setColor(new Color(188, 138, 255));
+        rocket.fillPolygon(new int[]{x - 9, x, x + 9}, new int[]{y - 19, y - 35, y - 19}, 3);
+        rocket.setColor(new Color(102, 51, 224));
+        rocket.fillPolygon(new int[]{x - 9, x - 18, x - 9}, new int[]{y + 3, y + 15, y + 13}, 3);
+        rocket.fillPolygon(new int[]{x + 9, x + 18, x + 9}, new int[]{y + 3, y + 15, y + 13}, 3);
+        rocket.setColor(new Color(68, 194, 227));
+        rocket.fillOval(x - 4, y - 11, 8, 8);
+        rocket.setColor(new Color(255, 191, 92, 210));
+        rocket.fillPolygon(new int[]{x - 5, x, x + 5}, new int[]{y + 13, y + 29, y + 13}, 3);
+        rocket.setColor(new Color(255, 111, 92, 180));
+        rocket.fillPolygon(new int[]{x - 3, x, x + 3}, new int[]{y + 14, y + 23, y + 14}, 3);
+        rocket.dispose();
     }
 
     private void paintSunsetScene(Graphics2D graphics, int width, int height) {
@@ -707,26 +757,54 @@ public final class FlixLauncherFrame extends JFrame {
 
     private void triggerLaunch() {
         if (syncSettings != null) syncSettings.run();
+        launchAnimationActive = true;
+        launchStatus = "Preparing Minecraft...";
+        playBtn.setText("PREPARING...");
         playBtn.setEnabled(false);
-        stopBtn.setEnabled(true);
+        stopBtn.setEnabled(false);
+        if (launchHero != null) launchHero.repaint();
         new Thread(() -> {
             try {
                 runningProcess = launchService.launch(
                         config,
-                        this::appendLog,
+                        this::appendLaunchLog,
                         () -> SwingUtilities.invokeLater(() -> {
                             playBtn.setEnabled(true);
                             stopBtn.setEnabled(false);
+                            playBtn.setText("LAUNCH " + config.getGameVersion());
+                            launchAnimationActive = false;
+                            if (launchHero != null) launchHero.repaint();
                         })
                 );
+                SwingUtilities.invokeLater(() -> {
+                   launchStatus = "Game starting...";
+                   launchAnimationActive = false;
+                   stopBtn.setEnabled(runningProcess != null && runningProcess.isAlive());
+                   if (launchHero != null) launchHero.repaint();
+                });
             } catch (Exception ex) {
                 appendLog("[Flix][ERROR] " + ex.getMessage());
                 SwingUtilities.invokeLater(() -> {
                     playBtn.setEnabled(true);
                     stopBtn.setEnabled(false);
+                   playBtn.setText("LAUNCH " + config.getGameVersion());
+                   launchAnimationActive = false;
+                   if (launchHero != null) launchHero.repaint();
                 });
             }
         }, "flix-launch-worker").start();
+    }
+
+    private void appendLaunchLog(String line) {
+        appendLog(line);
+        if (line.startsWith("[Flix][DL]") || line.startsWith("[Flix] Installing")) {
+            SwingUtilities.invokeLater(() -> {
+                if (launchAnimationActive) {
+                    launchStatus = line.replace("[Flix][DL]", "").replace("[Flix]", "").trim();
+                    if (launchHero != null) launchHero.repaint();
+                }
+            });
+        }
     }
 
     private void refreshModsList() {
