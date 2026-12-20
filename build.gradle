@@ -1,0 +1,31 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'dev.flixclient'
+version = '3.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+application {
+    mainClass = 'dev.flixclient.launcher.LauncherApp'
+}
+
+jar {
+    manifest {
+        attributes(
+            'Main-Class': 'dev.flixclient.launcher.LauncherApp',
+            'Implementation-Title': 'Flix Client Launcher',
+            'Implementation-Version': project.version
+        )
+    }
+}

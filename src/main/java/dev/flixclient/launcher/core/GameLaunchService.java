@@ -1,0 +1,134 @@
+package dev.flixclient.launcher.core;
+
+import dev.flixclient.launcher.model.AccountType;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+public final class GameLaunchService {
+    public static final String[] SUPPORTED_VERSIONS = {
+        "1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.19.4", "1.18.2", "1.16.5", "1.8.9"
+    };
+
+    private final MojangFabricDownloader downloader = new MojangFabricDownloader();
+
+    public Path getModsDir(LauncherConfig config) {
+        return Path.of(config.getGameDir()).resolve("mods");
+    }
+
+    public List<String> listInstalledMods(LauncherConfig config) {
+        Path modsDir = getModsDir(config);
+        List<String> names = new ArrayList<>();
+        try {
+            Files.createDirectories(modsDir);
+            try (var stream = Files.list(modsDir)) {
+                stream.filter(p -> p.toString().endsWith(".jar") || p.toString().endsWith(".jar.disabled"))
+                      .sorted()
+                      .forEach(p -> names.add(p.getFileName().toString()));
+            }
+        } catch (Exception ignored) {}
+        return names;
+    }
+
+    public void prepareInstance(LauncherConfig config, Consumer<String> log) throws Exception {
+        Path gameDir = Path.of(config.getGameDir());
+        Path modsDir = getModsDir(config);
+        Path configDir = gameDir.resolve("config");
+        Files.createDirectories(modsDir);
+        Files.createDirectories(configDir);
+
+        Path modJar = Path.of(config.getModJarPath());
+        if (Files.exists(modJar)) {
+            Path targetMod = modsDir.resolve(modJar.getFileName());
+            Files.copy(modJar, targetMod, StandardCopyOption.REPLACE_EXISTING);
+            log.accept("[Flix] Synced mod JAR -> " + targetMod.getFileName());
+        } else {
+            log.accept("[Flix] Warning: Mod JAR not found at " + modJar);
+        }
+
+        if (config.isAutoInstallFpsPack()) {
+            Path fpsManifest = configDir.resolve("flixclient-fps-pack.json");
+            String manifest = "{\n" +
+                    "  \"pack\": \"Flix FPS Boost Bundle\",\n" +
+                    "  \"targetVersion\": \"" + config.getGameVersion() + "\",\n" +
+                    "  \"rightShiftClickGui\": " + config.isEnableRightShiftMenu() + ",\n" +
+                    "  \"overheadLogoNametag\": " + config.isEnableOverheadLogo() + "\n" +
+                    "}\n";
+            Files.writeString(fpsManifest, manifest, StandardCharsets.UTF_8);
+        }
+    }
+
+    public Process launch(LauncherConfig config, Consumer<String> log, Runnable onExit) throws Exception {
+        if (config.getAccountType() == AccountType.MICROSOFT) {
+            throw new IllegalStateException(
+                    "Microsoft sign-in is not implemented yet. Use offline mode only for single-player or servers that allow it."
+            );
+        }
+
+        prepareInstance(config, log);
+        config.save();
+
+        MojangFabricDownloader.PreparedClasspath prep = downloader.prepareGame(config, log);
+
+        String offlineUuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + config.getUsername()).getBytes(StandardCharsets.UTF_8))
+                .toString().replace("-", "");
+        String accessToken = "0";
+
+        int ram = LauncherConfig.clampRam(config.getRamMb());
+        String classpath = String.join(File.pathSeparator, prep.classpathEntries());
+
+        List<String> cmd = new ArrayList<>();
+        cmd.add(config.getJavaPath());
+        cmd.add("-Xms" + Math.min(ram, 2048) + "M");
+        cmd.add("-Xmx" + ram + "M");
+        cmd.add("-XX:+UseG1GC");
+        cmd.add("-XX:+ParallelRefProcEnabled");
+        cmd.add("-XX:MaxGCPauseMillis=30");
+        cmd.add("-XX:+UnlockExperimentalVMOptions");
+        cmd.add("-XX:+DisableExplicitGC");
+        cmd.add("-XX:G1HeapRegionSize=8M");
+        cmd.add("-Djava.library.path=" + prep.nativesDir());
+        cmd.add("-Dfabric.addMods=" + getModsDir(config));
+        cmd.add("-Dflix.client=true");
+        cmd.add("-Dflix.rightShiftGui=" + config.isEnableRightShiftMenu());
+        cmd.add("-Dflix.overheadLogo=" + config.isEnableOverheadLogo());
+        cmd.add("-cp");
+        cmd.add(classpath);
+        cmd.add("net.fabricmc.loader.impl.launch.knot.KnotClient");
+        cmd.add("--username"); cmd.add(config.getUsername());
+        cmd.add("--version"); cmd.add(config.getGameVersion());
+        cmd.add("--gameDir"); cmd.add(config.getGameDir());
+        cmd.add("--assetsDir"); cmd.add(prep.assetsDir().toString());
+        cmd.add("--uuid"); cmd.add(offlineUuid);
+        cmd.add("--accessToken"); cmd.add(accessToken);
+        cmd.add("--userType"); cmd.add("legacy");
+
+        log.accept("[Flix] Booting Fabric KnotClient (" + config.getGameVersion() + ", " + ram + " MB RAM)...");
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(Path.of(config.getGameDir()).toFile());
+        pb.redirectErrorStream(true);
+
+        Process process = pb.start();
+        Thread reader = new Thread(() -> {
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = br.readLine()) != null) log.accept(line);
+            } catch (Exception ignored) {
+            } finally {
+                onExit.run();
+            }
+        }, "flix-game-log");
+        reader.setDaemon(true);
+        reader.start();
+        return process;
+    }
+}
