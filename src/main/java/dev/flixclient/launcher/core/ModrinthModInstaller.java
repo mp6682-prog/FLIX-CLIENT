@@ -39,10 +39,13 @@ public final class ModrinthModInstaller {
         List<String> managedFiles = new ArrayList<>();
         List<String> projects = new ArrayList<>(List.of("fabric-api"));
         if (installSodium) {
-            projects.add("sodium");
+            projects.addAll(List.of("sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling"));
         }
         for (String project : projects) {
-            managedFiles.add(installProject(project, gameVersion, modsDir, log));
+            String installed = installProject(project, gameVersion, modsDir, log, "fabric-api".equals(project));
+            if (installed != null) {
+                managedFiles.add(installed);
+            }
         }
 
         Files.createDirectories(configDir);
@@ -84,17 +87,22 @@ public final class ModrinthModInstaller {
         if (slug == null || !slug.matches("[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("Invalid Modrinth project slug.");
         }
-        installProject(slug, gameVersion, modsDir, log);
+        installProject(slug, gameVersion, modsDir, log, true);
     }
 
     private String installProject(String project, String gameVersion, Path modsDir,
-                                  Consumer<String> log) throws Exception {
+                                  Consumer<String> log, boolean required) throws Exception {
         String encodedVersion = "%5B%22" + gameVersion + "%22%5D";
         String apiUrl = API_BASE + project + "/version?game_versions=" + encodedVersion
                 + "&loaders=%5B%22fabric%22%5D";
         String versions = getText(apiUrl);
         Matcher matcher = JAR_URL.matcher(versions);
         if (!matcher.find()) {
+            if (!required) {
+                log.accept("[Flix] Skipping " + project + ": no compatible Fabric release for Minecraft "
+                        + gameVersion + ".");
+                return null;
+            }
             throw new IOException("No Fabric-compatible " + project + " release is available for Minecraft "
                     + gameVersion + ".");
         }

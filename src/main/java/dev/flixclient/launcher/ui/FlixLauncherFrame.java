@@ -305,7 +305,7 @@ public final class FlixLauncherFrame extends JFrame {
         // Quick info cards
         JPanel cards = new JPanel(new GridLayout(1, 3, 14, 0));
         cards.setOpaque(false);
-        cards.add(infoCard("Performance", "Fabric API installs for the HUD; enable Sodium in settings for optimization."));
+        cards.add(infoCard("Performance pack", "Auto-install Sodium, Lithium, FerriteCore, ImmediatelyFast, and EntityCulling where compatible."));
         cards.add(infoCard("FPS HUD", "Flix HUD and local skin are available on Minecraft 1.21.4. Press F8 to toggle the HUD."));
         cards.add(infoCard("Offline Preview", "Microsoft sign-in is unavailable. Offline mode is for single-player and servers that allow it."));
 
@@ -603,7 +603,7 @@ public final class FlixLauncherFrame extends JFrame {
         jarRow.add(modJarField, BorderLayout.CENTER);
         jarRow.add(browseBtn, BorderLayout.EAST);
 
-        JCheckBox fpsCheck = new JCheckBox("Install Sodium FPS optimization mod",
+        JCheckBox fpsCheck = new JCheckBox("Install five Fabric performance mods where available",
                 config.isAutoInstallFpsPack());
         fpsCheck.setBackground(BG_CARD);
         fpsCheck.setForeground(TEXT_MAIN);

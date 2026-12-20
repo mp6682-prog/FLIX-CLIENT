@@ -27,8 +27,9 @@ implemented.
 - Telemetry is off by default. If enabled, it sends only the Minecraft version
   and a temporary session ID to a self-hosted stats server. See
   `stats-server/README.md`; no public server is deployed by this repository.
-- Fabric API is installed automatically for the HUD. Sodium is installed when
-  its optimization option is enabled.
+- Fabric API is installed automatically. The optional performance pack
+  installs Sodium, Lithium, FerriteCore, ImmediatelyFast, and EntityCulling
+  when compatible releases are available for the selected Minecraft version.
 - The Mods page can search and install Fabric mods from Modrinth for the
   selected version, or add mod JAR files manually.
 - Minecraft 1.8.9 is not included because it predates Fabric Loader.
