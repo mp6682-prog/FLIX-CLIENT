@@ -25,6 +25,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.SwingWorker;
 import javax.swing.plaf.basic.BasicButtonUI;
 import javax.imageio.ImageIO;
@@ -77,6 +78,8 @@ public final class FlixLauncherFrame extends JFrame {
     private JButton playBtn;
     private JButton stopBtn;
     private Runnable syncSettings;
+    private Timer animationTimer;
+    private float animationPhase;
 
     public FlixLauncherFrame(LauncherConfig config) {
         this.config = config;
@@ -311,7 +314,29 @@ public final class FlixLauncherFrame extends JFrame {
 
         page.add(hero, BorderLayout.NORTH);
         page.add(cards, BorderLayout.CENTER);
+        animationTimer = new Timer(45, event -> {
+            animationPhase += 0.045f;
+            if (animationPhase > (float) (Math.PI * 2)) {
+                animationPhase -= (float) (Math.PI * 2);
+            }
+            hero.repaint();
+            if (playBtn != null) {
+                float pulse = (float) ((Math.sin(animationPhase) + 1.0) / 2.0);
+                playBtn.setBackground(blend(ACCENT_DARK, ACCENT_LIGHT, 0.08f + pulse * 0.10f));
+                playBtn.repaint();
+            }
+        });
+        animationTimer.start();
         return page;
+    }
+
+    private Color blend(Color start, Color end, float amount) {
+        float mix = Math.max(0, Math.min(1, amount));
+        return new Color(
+                (int) (start.getRed() + (end.getRed() - start.getRed()) * mix),
+                (int) (start.getGreen() + (end.getGreen() - start.getGreen()) * mix),
+                (int) (start.getBlue() + (end.getBlue() - start.getBlue()) * mix)
+        );
     }
 
     private void paintSunsetScene(Graphics2D graphics, int width, int height) {
@@ -331,8 +356,10 @@ public final class FlixLauncherFrame extends JFrame {
                 0, 190, new Color(248, 145, 105)));
         scene.fillRect(0, 0, 390, 230);
 
-        scene.setColor(new Color(255, 205, 143, 45));
-        scene.fillOval(220, 14, 150, 150);
+        int glowSize = 142 + Math.round((float) Math.sin(animationPhase) * 10);
+        int glowOffset = (150 - glowSize) / 2;
+        scene.setColor(new Color(255, 205, 143, 38));
+        scene.fillOval(220 + glowOffset, 14 + glowOffset, glowSize, glowSize);
         scene.setColor(new Color(255, 219, 155));
         scene.fillRect(263, 49, 64, 64);
         scene.setColor(new Color(255, 234, 188, 180));
@@ -890,5 +917,13 @@ public final class FlixLauncherFrame extends JFrame {
                 b.setBackground(bg);
             }
         });
+    }
+
+    @Override
+    public void dispose() {
+        if (animationTimer != null) {
+            animationTimer.stop();
+        }
+        super.dispose();
     }
 }

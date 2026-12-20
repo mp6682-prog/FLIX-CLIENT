@@ -6,6 +6,8 @@ for Minecraft 1.21.4, 1.21.3, 1.21.1, 1.20.6, 1.20.4, 1.19.4, 1.18.2, and
 assets including audio, and can install compatible Fabric mods from Modrinth.
 The first launch downloads the selected version's required sounds, music,
 textures, and other resources; a count of thousands is expected on first setup.
+The launcher opens to a Flix gradient sunset scene with a lightly animated Play
+button.
 Local/offline profiles are available; premium Microsoft sign-in is not yet
 implemented.
 
