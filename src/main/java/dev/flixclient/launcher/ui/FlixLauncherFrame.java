@@ -2,6 +2,7 @@ package dev.flixclient.launcher.ui;
 
 import dev.flixclient.launcher.core.GameLaunchService;
 import dev.flixclient.launcher.core.LauncherConfig;
+import dev.flixclient.launcher.core.ModrinthModInstaller;
 import dev.flixclient.launcher.model.AccountType;
 
 import javax.swing.BorderFactory;
@@ -23,6 +24,7 @@ import javax.swing.JSlider;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -60,6 +62,7 @@ public final class FlixLauncherFrame extends JFrame {
 
     private final LauncherConfig config;
     private final GameLaunchService launchService = new GameLaunchService();
+    private final ModrinthModInstaller modInstaller = new ModrinthModInstaller();
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel contentCards = new JPanel(cardLayout);
@@ -222,7 +225,7 @@ public final class FlixLauncherFrame extends JFrame {
         hTitle.setFont(new Font("SansSerif", Font.BOLD, 34));
         hTitle.setForeground(Color.WHITE);
 
-        JLabel hSub = new JLabel("Flix Client • High-FPS Java Engine • Right Shift ClickGUI • Overhead Logo Nametag");
+        JLabel hSub = new JLabel("Sodium performance • Live FPS HUD • Press F8 to toggle the HUD");
         hSub.setFont(new Font("SansSerif", Font.PLAIN, 14));
         hSub.setForeground(new Color(225, 220, 250));
 
@@ -260,9 +263,9 @@ public final class FlixLauncherFrame extends JFrame {
         // Quick info cards
         JPanel cards = new JPanel(new GridLayout(1, 3, 14, 0));
         cards.setOpaque(false);
-        cards.add(infoCard("FPS Boost Pack", "Sodium/Embeddium-compat manifest + G1GC tuning flags enabled."));
-        cards.add(infoCard("In-Game Menu", "Press Right Shift in-game to open Flix ClickGuiScreen & modules."));
-        cards.add(infoCard("Account Modes", "Microsoft sign-in is not ready yet. Offline mode is for single-player and servers that explicitly allow it."));
+        cards.add(infoCard("Performance", "Fabric API installs for the HUD; enable Sodium in settings for optimization."));
+        cards.add(infoCard("FPS HUD", "The live FPS counter appears at the top-right. Press F8 to show or hide it."));
+        cards.add(infoCard("Offline Preview", "Microsoft sign-in is unavailable. Offline mode is for single-player and servers that allow it."));
 
         page.add(hero, BorderLayout.NORTH);
         page.add(cards, BorderLayout.CENTER);
@@ -306,6 +309,10 @@ public final class FlixLauncherFrame extends JFrame {
             }
         });
 
+        JButton browseBtn = new JButton("Browse Modrinth");
+        styleAccentButton(browseBtn, new Color(51, 42, 87), Color.WHITE);
+        browseBtn.addActionListener(e -> browseModrinth());
+
         JButton refreshBtn = new JButton("Refresh");
         styleAccentButton(refreshBtn, BG_CARD, TEXT_MAIN);
         refreshBtn.addActionListener(e -> refreshModsList());
@@ -322,6 +329,7 @@ public final class FlixLauncherFrame extends JFrame {
             }
         });
 
+        actions.add(browseBtn);
         actions.add(addBtn);
         actions.add(refreshBtn);
         actions.add(removeBtn);
@@ -336,10 +344,10 @@ public final class FlixLauncherFrame extends JFrame {
         JPanel page = new JPanel(new GridLayout(2, 2, 14, 14));
         page.setBackground(BG_APP);
         page.setBorder(BorderFactory.createEmptyBorder(8, 22, 22, 22));
-        page.add(infoCard("Flix Capes", "Animated purple-to-white gradient capes synced to your username."));
-        page.add(infoCard("Overhead Logo", "Displays the Flix Client badge beside your nametag in-game."));
-        page.add(infoCard("Wings & Halos", "Toggle custom cosmetics directly from the Right Shift ClickGUI."));
-        page.add(infoCard("Flix Store", "Click 'Open Flix Store' in the sidebar to browse cosmetic bundles."));
+        page.add(infoCard("Cosmetics preview", "Custom capes are not implemented in this preview."));
+        page.add(infoCard("Nametag badge", "Custom overhead logos are not implemented yet."));
+        page.add(infoCard("Client menu", "An in-game ClickGUI is not included in this build."));
+        page.add(infoCard("Performance tools", "Sodium is a separate open-source performance mod installed from Modrinth."));
         return page;
     }
 
@@ -380,7 +388,6 @@ public final class FlixLauncherFrame extends JFrame {
         styleCombo(accountCombo);
 
         JComboBox<String> versionCombo = new JComboBox<>(GameLaunchService.SUPPORTED_VERSIONS);
-        versionCombo.setEditable(true);
         versionCombo.setSelectedItem(config.getGameVersion());
         styleCombo(versionCombo);
 
@@ -411,13 +418,10 @@ public final class FlixLauncherFrame extends JFrame {
         jarRow.add(modJarField, BorderLayout.CENTER);
         jarRow.add(browseBtn, BorderLayout.EAST);
 
-        JCheckBox fpsCheck = new JCheckBox("Auto-sync FPS Boost Pack manifest", config.isAutoInstallFpsPack());
-        JCheckBox menuCheck = new JCheckBox("Enable Right Shift ClickGUI mod menu", config.isEnableRightShiftMenu());
-        JCheckBox logoCheck = new JCheckBox("Enable overhead Flix Client logo nametag", config.isEnableOverheadLogo());
-        for (JCheckBox cb : new JCheckBox[]{fpsCheck, menuCheck, logoCheck}) {
-            cb.setBackground(BG_CARD);
-            cb.setForeground(TEXT_MAIN);
-        }
+        JCheckBox fpsCheck = new JCheckBox("Install Sodium FPS optimization mod",
+                config.isAutoInstallFpsPack());
+        fpsCheck.setBackground(BG_CARD);
+        fpsCheck.setForeground(TEXT_MAIN);
 
         syncSettings = () -> {
             config.setUsername(usernameField.getText().trim().isEmpty() ? "Player" : usernameField.getText().trim());
@@ -427,8 +431,6 @@ public final class FlixLauncherFrame extends JFrame {
             config.setRamMb(ramSlider.getValue());
             config.setModJarPath(modJarField.getText().trim());
             config.setAutoInstallFpsPack(fpsCheck.isSelected());
-            config.setEnableRightShiftMenu(menuCheck.isSelected());
-            config.setEnableOverheadLogo(logoCheck.isSelected());
             config.save();
             if (playBtn != null) playBtn.setText("LAUNCH " + config.getGameVersion());
         };
@@ -446,7 +448,7 @@ public final class FlixLauncherFrame extends JFrame {
         card.add(fieldLabel("Minecraft Version")); card.add(versionCombo); card.add(Box.createVerticalStrut(10));
         card.add(ramLabel); card.add(ramSlider); card.add(Box.createVerticalStrut(10));
         card.add(fieldLabel("FlixClient Mod JAR Path")); card.add(jarRow); card.add(Box.createVerticalStrut(12));
-        card.add(fpsCheck); card.add(menuCheck); card.add(logoCheck); card.add(Box.createVerticalStrut(14));
+        card.add(fpsCheck); card.add(Box.createVerticalStrut(14));
         card.add(saveBtn);
 
         JPanel wrapper = new JPanel(new BorderLayout());
@@ -465,7 +467,7 @@ public final class FlixLauncherFrame extends JFrame {
         consoleArea.setBackground(new Color(9, 10, 16));
         consoleArea.setForeground(new Color(196, 206, 255));
         consoleArea.setFont(new Font("Monospaced", Font.PLAIN, 12));
-        consoleArea.setText("[Flix] Playable Flix Launcher v3.0 (Mojang + Fabric auto-downloader) ready.\n");
+        consoleArea.setText("[Flix] Flix Client preview ready. Fabric API installs before launch.\n");
 
         JScrollPane scroll = new JScrollPane(consoleArea);
         scroll.setBorder(BorderFactory.createLineBorder(BORDER));
@@ -504,6 +506,75 @@ public final class FlixLauncherFrame extends JFrame {
         }
     }
 
+    private void browseModrinth() {
+            String query = JOptionPane.showInputDialog(this,
+                    "Search Modrinth for Fabric mods compatible with Minecraft " + config.getGameVersion() + ":",
+                    "Browse Modrinth", JOptionPane.PLAIN_MESSAGE);
+            if (query == null || query.isBlank()) {
+                return;
+            }
+
+            appendLog("[Flix] Searching Modrinth for: " + query.trim());
+            new SwingWorker<java.util.List<ModrinthModInstaller.ModSearchResult>, Void>() {
+                @Override
+                protected java.util.List<ModrinthModInstaller.ModSearchResult> doInBackground() throws Exception {
+                    return modInstaller.searchMods(query.trim(), config.getGameVersion());
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        var results = get();
+                        if (results.isEmpty()) {
+                            JOptionPane.showMessageDialog(FlixLauncherFrame.this,
+                                    "No compatible Fabric mods were found.", "Modrinth", JOptionPane.INFORMATION_MESSAGE);
+                            return;
+                        }
+                        Object selected = JOptionPane.showInputDialog(FlixLauncherFrame.this,
+                                "Choose a mod to install:", "Modrinth Results", JOptionPane.PLAIN_MESSAGE,
+                                null, results.toArray(), results.get(0));
+                        if (selected instanceof ModrinthModInstaller.ModSearchResult mod) {
+                            installModrinth(mod);
+                        }
+                    } catch (Exception ex) {
+                        showModrinthError(ex);
+                    }
+                }
+            }.execute();
+        }
+
+    private void installModrinth(ModrinthModInstaller.ModSearchResult mod) {
+            appendLog("[Flix] Installing " + mod.title() + "...");
+            new SwingWorker<Void, Void>() {
+                @Override
+                protected Void doInBackground() throws Exception {
+                    modInstaller.installMod(mod.slug(), config.getGameVersion(),
+                            launchService.getModsDir(config), FlixLauncherFrame.this::appendLog);
+                    return null;
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        get();
+                        refreshModsList();
+                        JOptionPane.showMessageDialog(FlixLauncherFrame.this,
+                                mod.title() + " is installed. Restart Minecraft if it is already running.",
+                                "Mod installed", JOptionPane.INFORMATION_MESSAGE);
+                    } catch (Exception ex) {
+                        showModrinthError(ex);
+                    }
+                }
+            }.execute();
+        }
+
+    private void showModrinthError(Exception ex) {
+        Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+        appendLog("[Flix][ERROR] Modrinth: " + cause.getMessage());
+        JOptionPane.showMessageDialog(this, "Modrinth request failed: " + cause.getMessage(),
+                "Modrinth error", JOptionPane.ERROR_MESSAGE);
+    }
+
     private void appendLog(String line) {
         SwingUtilities.invokeLater(() -> {
             consoleArea.append(line + "\n");
@@ -522,13 +593,22 @@ public final class FlixLauncherFrame extends JFrame {
     }
 
     private JPanel infoCard(String title, String body) {
-        JPanel p = new JPanel();
-        p.setBackground(BG_CARD);
+        JPanel p = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setPaint(new GradientPaint(0, 0, new Color(31, 33, 51), getWidth(), getHeight(), BG_CARD));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
+                g2.setColor(BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 18, 18);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        p.setOpaque(false);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER, 1, true),
-                BorderFactory.createEmptyBorder(18, 18, 18, 18)
-        ));
+        p.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
         JLabel t = new JLabel(title);
         t.setFont(new Font("SansSerif", Font.BOLD, 15));
         t.setForeground(ACCENT_LIGHT);

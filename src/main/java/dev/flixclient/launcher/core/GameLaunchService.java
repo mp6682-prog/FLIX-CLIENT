@@ -15,11 +15,10 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class GameLaunchService {
-    public static final String[] SUPPORTED_VERSIONS = {
-        "1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.19.4", "1.18.2", "1.16.5", "1.8.9"
-    };
+    public static final String[] SUPPORTED_VERSIONS = {"1.21.4"};
 
     private final MojangFabricDownloader downloader = new MojangFabricDownloader();
+    private final ModrinthModInstaller modInstaller = new ModrinthModInstaller();
 
     public Path getModsDir(LauncherConfig config) {
         return Path.of(config.getGameDir()).resolve("mods");
@@ -47,6 +46,11 @@ public final class GameLaunchService {
         Files.createDirectories(configDir);
 
         Path modJar = Path.of(config.getModJarPath());
+        Path bundledMod = Path.of(GameLaunchService.class.getProtectionDomain()
+                .getCodeSource().getLocation().toURI()).resolveSibling("flixclient-0.1.0-dev.jar");
+        if (!Files.isRegularFile(modJar) && Files.isRegularFile(bundledMod)) {
+            modJar = bundledMod;
+        }
         if (Files.exists(modJar)) {
             Path targetMod = modsDir.resolve(modJar.getFileName());
             Files.copy(modJar, targetMod, StandardCopyOption.REPLACE_EXISTING);
@@ -55,19 +59,14 @@ public final class GameLaunchService {
             log.accept("[Flix] Warning: Mod JAR not found at " + modJar);
         }
 
-        if (config.isAutoInstallFpsPack()) {
-            Path fpsManifest = configDir.resolve("flixclient-fps-pack.json");
-            String manifest = "{\n" +
-                    "  \"pack\": \"Flix FPS Boost Bundle\",\n" +
-                    "  \"targetVersion\": \"" + config.getGameVersion() + "\",\n" +
-                    "  \"rightShiftClickGui\": " + config.isEnableRightShiftMenu() + ",\n" +
-                    "  \"overheadLogoNametag\": " + config.isEnableOverheadLogo() + "\n" +
-                    "}\n";
-            Files.writeString(fpsManifest, manifest, StandardCharsets.UTF_8);
-        }
+        modInstaller.installPerformanceMods(config.getGameVersion(), modsDir,
+                config.getConfigDir(), config.isAutoInstallFpsPack(), log);
     }
 
     public Process launch(LauncherConfig config, Consumer<String> log, Runnable onExit) throws Exception {
+        if (!"1.21.4".equals(config.getGameVersion())) {
+            throw new IllegalArgumentException("This Flix preview currently supports Minecraft 1.21.4 only.");
+        }
         if (config.getAccountType() == AccountType.MICROSOFT) {
             throw new IllegalStateException(
                     "Microsoft sign-in is not implemented yet. Use offline mode only for single-player or servers that allow it."
@@ -99,8 +98,6 @@ public final class GameLaunchService {
         cmd.add("-Djava.library.path=" + prep.nativesDir());
         cmd.add("-Dfabric.addMods=" + getModsDir(config));
         cmd.add("-Dflix.client=true");
-        cmd.add("-Dflix.rightShiftGui=" + config.isEnableRightShiftMenu());
-        cmd.add("-Dflix.overheadLogo=" + config.isEnableOverheadLogo());
         cmd.add("-cp");
         cmd.add(classpath);
         cmd.add("net.fabricmc.loader.impl.launch.knot.KnotClient");

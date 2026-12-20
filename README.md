@@ -1,8 +1,9 @@
 # FLIX CLIENT
 
-This repository contains a Java desktop launcher and a small Fabric mod preview.
-The launcher can launch offline-mode instances for testing; Microsoft account
-authentication is not included.
+This repository contains a Java desktop launcher and a Fabric client preview
+for Minecraft 1.21.4. The preview includes a live FPS HUD and can install
+compatible Fabric mods from Modrinth. Microsoft account authentication is not
+included.
 
 ## Current status
 
@@ -12,6 +13,11 @@ authentication is not included.
   or servers that explicitly allow offline-mode accounts; it does not bypass
   authentication on online-mode servers.
 - Microsoft accounts require a separate implementation and application ID.
+- The FPS counter is shown in the top-right; press F8 to toggle it.
+- Fabric API is installed automatically for the HUD. Sodium is installed when
+  its optimization option is enabled.
+- The Mods page can search and install Fabric mods from Modrinth for Minecraft
+  1.21.4, or add mod JAR files manually.
 
 ## Build and test
 
@@ -29,7 +35,8 @@ java -jar build/libs/flix-client-launcher-3.0.0.jar
 ```
 
 On Windows, double-click `run-launcher.bat`. The mod JAR is built at
-`mod-reference/build/libs/mod-reference-0.1.0-dev.jar`.
+`mod-reference/build/libs/mod-reference-0.1.0-dev.jar`. Keep the launcher and
+mod JAR together in the same folder; the launcher detects the bundled mod.
 
 ## Run the launcher source
 
@@ -40,7 +47,7 @@ gradle run
 ```
 
 The launcher downloads Minecraft and Fabric files from Mojang and Fabric
-services. The Flix mod itself must be supplied separately as a JAR.
+services. Modrinth downloads require an internet connection.
 
 ## Microsoft sign-in setup
 
