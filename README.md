@@ -20,6 +20,10 @@ implemented.
 - The Premium account choice is shown but cannot launch until Microsoft OAuth
   is implemented and configured with an Entra public application ID.
 - The FPS counter is shown in the top-right; press F8 to toggle it.
+- Right Shift opens the in-game HUD menu. It includes FPS, CPS, a client TPS
+  estimate, saturation, nearby TNT fuse time, and keystrokes. CPS/TPS are
+  client-side estimates; the launcher cannot read a multiplayer server's TPS.
+- Scene-wide motion blur is not included in this preview.
 - Each Minecraft version uses its own instance/mods folder. The Flix HUD and
   local skin features in this release are built for 1.21.4 only.
 - The Cosmetics page accepts a 64x64 PNG for a local-only skin preview. Other
